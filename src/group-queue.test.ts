@@ -211,6 +211,23 @@ describe('GroupQueue', () => {
     expect(callCount).toBe(countAfterMaxRetries);
   });
 
+  it('calls onRetriesExhausted once when retries run out', async () => {
+    const onExhausted = vi.fn();
+    queue.setOnRetriesExhausted(onExhausted);
+    queue.setProcessMessagesFn(vi.fn(async () => false));
+    queue.enqueueMessageCheck('group1@g.us');
+
+    await vi.advanceTimersByTimeAsync(10);
+    for (const delay of [5000, 10000, 20000, 40000]) {
+      await vi.advanceTimersByTimeAsync(delay + 10);
+    }
+    expect(onExhausted).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(80000 + 10);
+    expect(onExhausted).toHaveBeenCalledTimes(1);
+    expect(onExhausted).toHaveBeenCalledWith('group1@g.us');
+  });
+
   // --- Waiting groups get drained when slots free up ---
 
   it('drains waiting groups when active slots free up', async () => {

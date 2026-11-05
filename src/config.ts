@@ -10,6 +10,7 @@ const envConfig = readEnvFile([
   'ASSISTANT_NAME',
   'ASSISTANT_HAS_OWN_NUMBER',
   'ALLOW_NO_CHANNELS',
+  'NANOCLAW_ALERT_CMD',
 ]);
 
 export const ASSISTANT_NAME =
@@ -22,6 +23,10 @@ export const ASSISTANT_HAS_OWN_NUMBER =
 // WhatsApp waiting on a re-scan) and the scheduler should keep running anyway.
 export const ALLOW_NO_CHANNELS =
   (process.env.ALLOW_NO_CHANNELS || envConfig.ALLOW_NO_CHANNELS) === 'true';
+// Optional executable run (no shell) when the agent keeps failing and messages
+// are dropped, e.g. to send an email. Invoked as: <cmd> agent-failed <groupName>
+export const ALERT_COMMAND =
+  process.env.NANOCLAW_ALERT_CMD || envConfig.NANOCLAW_ALERT_CMD || '';
 export const POLL_INTERVAL = 2000;
 export const SCHEDULER_POLL_INTERVAL = 60000;
 

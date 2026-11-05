@@ -1,7 +1,9 @@
+import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
 import {
+  ALERT_COMMAND,
   ALLOW_NO_CHANNELS,
   ASSISTANT_NAME,
   CREDENTIAL_PROXY_PORT,
@@ -678,6 +680,22 @@ async function main(): Promise<void> {
     },
   });
   queue.setProcessMessagesFn(processGroupMessages);
+  queue.setOnRetriesExhausted((groupJid) => {
+    if (!ALERT_COMMAND) return;
+    const groupName = registeredGroups[groupJid]?.name || groupJid;
+    try {
+      const child = spawn(ALERT_COMMAND, ['agent-failed', groupName], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.on('error', (err) =>
+        logger.error({ err, ALERT_COMMAND }, 'Alert command failed to start'),
+      );
+      child.unref();
+    } catch (err) {
+      logger.error({ err, ALERT_COMMAND }, 'Alert command failed to start');
+    }
+  });
   recoverPendingMessages();
   startMessageLoop().catch((err) => {
     logger.fatal({ err }, 'Message loop crashed unexpectedly');
