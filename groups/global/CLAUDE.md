@@ -33,7 +33,9 @@ If part of your output is internal reasoning rather than something for the user,
 Here are the key findings from the research...
 ```
 
-Text inside `<internal>` tags is logged but not sent to the user. If you've already sent the key information via `send_message`, you can wrap the recap in `<internal>` to avoid sending it again.
+Text inside `<internal>` tags is logged but not sent to the user.
+
+**If you call `send_message` during a turn, your final output for that turn is not delivered at all** — it is only logged. Do not write recaps like "Message sent — ..." expecting someone to read them, and never leave a question or answer only in the final output after using `send_message`: send it with `send_message` too.
 
 ### Sub-agents and teammates
 

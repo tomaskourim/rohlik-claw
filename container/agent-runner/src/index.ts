@@ -129,6 +129,8 @@ async function readStdin(): Promise<string> {
 const OUTPUT_START_MARKER = '---NANOCLAW_OUTPUT_START---';
 const OUTPUT_END_MARKER = '---NANOCLAW_OUTPUT_END---';
 
+const SEND_MESSAGE_TOOL = 'mcp__nanoclaw__send_message';
+
 function writeOutput(output: ContainerOutput): void {
   console.log(OUTPUT_START_MARKER);
   console.log(JSON.stringify(output));
@@ -361,6 +363,7 @@ async function runQuery(
 ): Promise<{ newSessionId?: string; lastAssistantUuid?: string; closedDuringQuery: boolean }> {
   const stream = new MessageStream();
   stream.push(prompt);
+  let sentViaToolThisTurn = false;
 
   // Load image attachments and send as multimodal content blocks
   if (containerInput.imageAttachments?.length) {
@@ -486,6 +489,19 @@ async function runQuery(
       lastAssistantUuid = (message as { uuid: string }).uuid;
     }
 
+    if (message.type === 'assistant') {
+      const content = (message as { message?: { content?: unknown } }).message?.content;
+      if (
+        Array.isArray(content) &&
+        content.some(
+          (b: { type?: string; name?: string }) =>
+            b?.type === 'tool_use' && b.name === SEND_MESSAGE_TOOL,
+        )
+      ) {
+        sentViaToolThisTurn = true;
+      }
+    }
+
     if (message.type === 'system' && message.subtype === 'init') {
       newSessionId = message.session_id;
       log(`Session initialized: ${newSessionId}`);
@@ -500,9 +516,17 @@ async function runQuery(
       resultCount++;
       const textResult = 'result' in message ? (message as { result?: string }).result : null;
       log(`Result #${resultCount}: subtype=${message.subtype}${textResult ? ` text=${textResult.slice(0, 200)}` : ''}`);
+      // If the agent already delivered this turn's reply via send_message, the
+      // final text is almost always a recap ("Message sent — ...") that would
+      // reach the chat as a duplicate. Keep it in the log only.
+      const suppress = sentViaToolThisTurn && !!textResult;
+      if (suppress) {
+        log(`Suppressing final text: send_message was already used this turn`);
+      }
+      sentViaToolThisTurn = false;
       writeOutput({
         status: 'success',
-        result: textResult || null,
+        result: suppress ? null : textResult || null,
         newSessionId
       });
     }
